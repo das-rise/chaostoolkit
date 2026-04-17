@@ -134,6 +134,12 @@ def validate_vars(
     "running until the end of the experiment.",
 )
 @click.option(
+    "--skip-steady-state-before-method",
+    is_flag=True,
+    default=False,
+    help="Do not run the steady-state-hypothesis before the method.",
+)
+@click.option(
     "--skip-steady-state-after-method",
     is_flag=True,
     default=False,
@@ -157,6 +163,7 @@ def run(
     hypothesis_strategy: Optional[str] = None,
     hypothesis_frequency: float = 1.0,
     fail_fast: bool = False,
+    skip_steady_state_before_method: bool = False,
     skip_steady_state_after_method: bool = False,
 ) -> Journal:
     """Run the experiment loaded from SOURCE, either a local file or a
@@ -222,6 +229,11 @@ def run(
                 "skip_steady_state_after_method", False
             )
         )
+        runtime["hypothesis"]["skip_steady_state_before_method"] = (
+            experiment_runtime.get("hypothesis", {}).get(
+                "skip_steady_state_before_method", False
+            )
+        )
 
     # finally the cli takes precedence over both of the above
     if hypothesis_strategy is None:
@@ -233,6 +245,14 @@ def run(
         rollback_strategy = runtime["rollbacks"]["strategy"]
     else:
         runtime["rollbacks"]["strategy"] = rollback_strategy
+
+    if skip_steady_state_before_method or runtime["hypothesis"].get(
+        "skip_steady_state_before_method"
+    ):
+        if hypothesis_strategy == "default":
+            hypothesis_strategy = "after-method-only"
+        elif hypothesis_strategy == "before-method-only":
+            hypothesis_strategy = "skip"
 
     if skip_steady_state_after_method or runtime["hypothesis"].get(
         "skip_steady_state_after_method"
